@@ -33,13 +33,17 @@ class BuildP4Box
     // ---------- light sensor: thegioiic IC3032, LM393 4-pin, 32 x 14 mm (or bare GL5528) ----------
     // Edge cradle: does not use the board's screw hole, clears the solder joints underneath.
     // Two rails carry the long edges, guides + stops locate it, a zip tie holds it down.
-    const double lsX = 57;                 // centre, beside the A0 end of the NodeMCU
+    const double lsX = 30;                 // centre; leaves ~29 mm to the NodeMCU for wire bends and fingers
     const double lsPostH = 8;              // underside of the board above the back panel
     const double lsBoardW = 14, lsBoardL = 32, lsSideClr = 0.4, lsEndClr = 2;
     const double lsRest = 2, lsGuideT = 2, lsGuideUp = 2; // edge support, guide thickness, guide above PCB
     const double lsTieW = 5, lsTieH = 3;   // zip-tie windows through both rails
     const double lsPcb = 1.6, lsAxis = 2.5; // LDR axis above the PCB (legs can be bent to suit)
     const double ldrPocketD = 6, ldrPocketDepth = 2.8, ldrWindowD = 4.5;
+    // ---------- strain relief: zip-tie anchors on the back panel (wire lies on top, tie passes through the tunnel) ----------
+    const double anLen = 10, anWid = 8, anH = 6.5, anTieW = 5, anTieH = 3, anFloor = 1;
+    static double[][] anchorsY = { new[] { lsX, -2.0 } };                          // wires run along Y: light sensor
+    static double[][] anchorsX = { new[] { 85.0, 8.0 }, new[] { 90.0, dcY } };     // wires run along X: NodeMCU bundle, DC jack
     const double bed = 256;                // printer bed, for the size check
     // ---------- split ribs ----------
     const double ribTh = 5, ribH = 18, ribSeg = 24, boltD = 3.4;
@@ -132,6 +136,12 @@ class BuildP4Box
     static void Slot(double x1, double y1, double x2, double y2, double z, double w)
     {
         var a = S(x1, y1, z); var b = S(x2, y2, z);
+        if (doc.SketchManager.CreateSketchSlot(0, 0, mm(w), a[0], a[1], 0, b[0], b[1], 0, 0, 0, 0, 1, false) == null)
+            throw new Exception("slot failed");
+    }
+    static void SlotZ(double x, double y, double z1, double z2, double w)
+    {
+        var a = S(x, y, z1); var b = S(x, y, z2);
         if (doc.SketchManager.CreateSketchSlot(0, 0, mm(w), a[0], a[1], 0, b[0], b[1], 0, 0, 0, 0, 1, false) == null)
             throw new Exception("slot failed");
     }
@@ -262,9 +272,18 @@ class BuildP4Box
         z = backTh / 2;
         StartSketch(Plane('z', z));
         foreach (double kx in keyXs) Slot(kx, 0, kx, 9, z, 4.5);
-        for (double vx = -54; vx <= 54; vx += 9)
-            if (Math.Abs(vx) > ribTh + 3 && Math.Abs(vx) < lsX - 10) Slot(vx, cavH / 2 - 42, vx, cavH / 2 - 18, z, 3.5);
-        EndSketch(); Cut(backTh + 2, "Keyslots_Vents");
+        EndSketch(); Cut(backTh + 2, "Keyslots");
+
+        // air slots in the bottom wall (the back sits against the wall when hung); upright slots print without support
+        double vy = -(cavH / 2 + wall / 2);
+        StartSketch(Plane('y', vy));
+        for (double vx = 18; vx <= 90; vx += 9) foreach (int s in new[] { -1, 1 }) SlotZ(s * vx, vy, 9, 29, 3.5);
+        EndSketch(); Cut(wall + 2, "BottomAirSlots");
+
+        // warm-air outlets in the top wall: clear of the light sensor and not above the NodeMCU
+        StartSketch(Plane('y', -vy));
+        for (double vx = 45; vx <= 63; vx += 6) foreach (int s in new[] { -1, 1 }) Rect(s * vx, -vy, 18, s * vx + 1.25, -vy, 28);
+        EndSketch(); Cut(wall + 2, "TopAirSlots");
 
         z = backTh + 1.3;
         StartSketch(Plane('z', z));
@@ -300,6 +319,23 @@ class BuildP4Box
         Cut(2 * ldrPocketDepth, "LightSensor_Pocket");
         StartSketch(Plane('y', cavH / 2 + wall / 2)); Circle(lsX, cavH / 2 + wall / 2, lsZ, ldrWindowD); EndSketch();
         Cut(wall + 2, "LightSensor_Window");
+
+        z = backTh + anH / 2;
+        StartSketch(Plane('z', z));
+        foreach (var a in anchorsY) Rect(a[0], a[1], z, a[0] + anWid / 2, a[1] + anLen / 2, z);
+        foreach (var a in anchorsX) Rect(a[0], a[1], z, a[0] + anLen / 2, a[1] + anWid / 2, z);
+        EndSketch(); Boss(anH, "WireAnchors");
+        double az = backTh + anFloor + anTieH / 2; int an = 0;
+        foreach (var a in anchorsY)
+        {
+            StartSketch(Plane('x', a[0])); Rect(a[0], a[1], az, a[0], a[1] + anTieW / 2, az + anTieH / 2); EndSketch();
+            Cut(anWid + 1, "WireAnchor_Tunnel" + (++an));
+        }
+        foreach (var a in anchorsX)
+        {
+            StartSketch(Plane('y', a[1])); Rect(a[0], a[1], az, a[0] + anTieW / 2, a[1], az + anTieH / 2); EndSketch();
+            Cut(anWid + 1, "WireAnchor_Tunnel" + (++an));
+        }
 
         double xw = outW / 2 - wall / 2;
         StartSketch(Plane('x', xw));
