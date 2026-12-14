@@ -1,0 +1,138 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Weather animations</title><style>body{font:14px sans-serif;background:#222;color:#eee;margin:12px}#g{display:flex;flex-wrap:wrap;gap:10px}.r b{display:block;font-weight:500;margin-bottom:4px}canvas{margin-right:6px}</style><div id="g"></div><script>const still=location.hash==="#still";const WA_W=14,WA_H=8;let fb=[];
+// PREVIEW-BEGIN
+const C_CLOUD = 0xC618;
+const C_LIGHT = 0xFFFF;
+const C_DARK = 0x738E;
+const C_SUN = 0xFE00;
+const C_MOON = 0xEF31;
+const C_RAIN = 0x2C9F;
+const C_TAIL = 0x1A4D;
+const C_BOLT = 0xFFE0;
+const C_BOLT2 = 0x8C40;
+const RAY = [ 0x4200, 0x8400, 0xC580, 0xFFE0 ];
+const STAR = [ 0x2104, 0x632C, 0xAD55, 0xFFFF ];
+const CLOUD = [ 0x038, 0x0FE, 0x1FF, 0x0FE ];
+const MOON = [ 0x0E, 0x18, 0x30, 0x30, 0x19, 0x0E ];
+const BOLT_X = [ 7, 6, 5, 6, 7, 6, 5 ];
+const BOLT_Y = [ 3, 4, 5, 5, 5, 6, 7 ];
+const DROP_X = [ 3, 7, 5, 9, 6 ];
+const DROP_T = [ 0, 3, 5, 1, 6 ];
+
+function px(x, y, c) {
+  if (x >= 0 && x < WA_W && y >= 0 && y < WA_H) fb[y * WA_W + x] = c;
+}
+
+// 0 1 2 .. n .. 2 1, repeating
+function swing(t, n) {
+  let k = t % (2 * n);
+  return k <= n ? k : 2 * n - k;
+}
+
+// 9 pixels wide, h (3 or 4) high: light top, darker underside on the 4-row version
+function cloud(x0, y0, h, top, body, under) {
+  for (let r = 0; r < h; r++)
+    for (let c = 0; c < 9; c++)
+      if (CLOUD[r] & (0x100 >> c)) px(x0 + c, y0 + r, r == 0 ? top : r == 3 ? under : body);
+}
+
+function sunScene(f) {
+  for (let y = 2; y < 6; y++)
+    for (let x = 5; x < 9; x++)
+      if (!((x == 5 || x == 8) && (y == 2 || y == 5))) px(x, y, C_SUN);
+  let a = swing(f >> 1, 3);   // straight and diagonal rays fade in turn
+  let b = 3 - a;
+  px(6, 0, RAY[a]); px(7, 0, RAY[a]); px(6, 7, RAY[a]); px(7, 7, RAY[a]);
+  px(3, 3, RAY[a]); px(3, 4, RAY[a]); px(10, 3, RAY[a]); px(10, 4, RAY[a]);
+  px(4, 1, RAY[b]); px(9, 1, RAY[b]); px(4, 6, RAY[b]); px(9, 6, RAY[b]);
+}
+
+function moon(x0, y0) {
+  for (let r = 0; r < 6; r++)
+    for (let c = 0; c < 6; c++)
+      if (MOON[r] & (0x20 >> c)) px(x0 + c, y0 + r, C_MOON);
+}
+
+function moonScene(f) {
+  moon(2, 1);
+  px(9, 1, STAR[swing(f >> 1, 3)]);
+  px(12, 3, STAR[swing((f >> 1) + 2, 3)]);
+  px(10, 6, STAR[swing((f >> 1) + 4, 3)]);
+}
+
+function partlyScene(f, day) {
+  if (day) {
+    for (let y = 2; y < 5; y++)
+      for (let x = 2; x < 5; x++) px(x, y, C_SUN);
+    let a = swing(f >> 1, 3);
+    let b = 3 - a;
+    px(3, 0, RAY[a]); px(0, 3, RAY[a]); px(3, 6, RAY[a]); px(6, 3, RAY[a]);
+    px(1, 1, RAY[b]); px(5, 1, RAY[b]); px(1, 5, RAY[b]);
+  } else {
+    moon(0, 0);
+    px(9, 1, STAR[swing(f >> 1, 3)]);
+  }
+  cloud(3 + swing(f >> 3, 2), 4, 4, C_LIGHT, C_CLOUD, C_DARK);
+}
+
+function overcastScene(f) {
+  cloud(5 - swing(f >> 3, 5), 0, 4, C_DARK, C_DARK, C_DARK);
+  cloud(swing(f >> 3, 5), 3, 4, C_LIGHT, C_CLOUD, C_DARK);
+}
+
+function fogScene(f) {
+  for (let k = 0; k < 4; k++) {
+    let s = (f >> 2) % 9;
+    if (k & 1) s = 9 - s;   // neighbouring bands drift in opposite directions
+    for (let x = 0; x < WA_W; x++)
+      if ((x + s + k * 4) % 9 < 6) px(x, 1 + 2 * k, (k & 1) ? C_DARK : C_CLOUD);
+  }
+}
+
+function drops(t, n) {
+  for (let i = 0; i < n; i++) {
+    let y = 3 + (t + DROP_T[i]) % 7;
+    px(DROP_X[i], y, C_RAIN);
+    if (y > 3) px(DROP_X[i], y - 1, C_TAIL);
+  }
+}
+
+function rainScene(f, level) {   // level 0 light, 1 steady, 2 heavy
+  drops(level == 0 ? f >> 1 : level == 1 ? (f * 3) >> 2 : f, 3 + level);
+  cloud(2, 0, 3, C_LIGHT, C_CLOUD, C_DARK);
+}
+
+function snowScene(f) {
+  for (let i = 0; i < 4; i++) {
+    let t = (f >> 2) + DROP_T[i];
+    px(DROP_X[i] + ((t >> 1) & 1), 3 + t % 6, C_LIGHT);
+  }
+  cloud(2, 0, 3, C_CLOUD, C_CLOUD, C_DARK);
+}
+
+function thunderScene(f) {
+  let t = f % 40;   // one double flash every 4 seconds
+  let flash = t < 2 || (t >= 4 && t < 6);
+  drops(f, 4);
+  if (flash) cloud(2, 0, 3, C_LIGHT, C_LIGHT, C_LIGHT);
+  else cloud(2, 0, 3, C_CLOUD, C_DARK, C_DARK);
+  if (t < 9)
+    for (let i = 0; i < 7; i++) px(BOLT_X[i], BOLT_Y[i], flash ? C_BOLT : C_BOLT2);
+}
+
+function scene(code, day, f) {
+  if (code <= 1) { if (day) sunScene(f); else moonScene(f); }
+  else if (code == 2) partlyScene(f, day);
+  else if (code == 3) overcastScene(f);
+  else if (code == 45 || code == 48) fogScene(f);
+  else if ((code >= 71 && code <= 77) || code == 85 || code == 86) snowScene(f);
+  else if (code >= 95) thunderScene(f);
+  else if (code == 65 || code == 67 || code == 82) rainScene(f, 2);
+  else if (code == 63 || code == 81 || code == 55) rainScene(f, 1);
+  else rainScene(f, 0);
+}
+const S=[["Sunny",0,1],["Clear night",0,0],["Partly cloudy",2,1],["Partly cloudy, night",2,0],["Overcast",3,1],["Fog",45,1],["Light rain",61,1],["Heavy rain",65,1],["Thunderstorm",95,1],["Snow",71,1]];
+const g=document.getElementById('g');
+function paint(cv,code,day,f,cell){fb=new Array(WA_W*WA_H).fill(0);scene(code,day,f);const c=cv.getContext('2d');c.fillStyle='#0a0a0a';c.fillRect(0,0,cv.width,cv.height);
+for(let i=0;i<fb.length;i++){const p=fb[i],r=((p>>11)&31)*255/31,gg=((p>>5)&63)*255/63,b=(p&31)*255/31;c.fillStyle=p?`rgb(${r|0},${gg|0},${b|0})`:'#1c1c1c';c.beginPath();c.arc((i%WA_W+.5)*cell,(Math.floor(i/WA_W)+.5)*cell,cell*.4,0,7);c.fill();}}
+const cvs=[];S.forEach(([n,code,day])=>{const row=document.createElement('div');row.className='r';row.innerHTML='<b>'+n+'</b>';const list=still?[0,3,6,9,14,20,33]:[null];list.forEach(f=>{const cv=document.createElement('canvas');const cell=still?10:14;cv.width=WA_W*cell;cv.height=WA_H*cell;row.appendChild(cv);if(still)paint(cv,code,day,f,cell);else cvs.push([cv,code,day,cell]);});g.appendChild(row);});
+if(!still){const t=()=>{const f=Math.floor(Date.now()/100)&0xFFFFFF;cvs.forEach(([cv,c,d,k])=>paint(cv,c,d,f,k));};t();setInterval(t,100);}</script>

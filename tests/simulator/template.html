@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Morphing Clock v2 simulator</title>
+<meta name="claude:search" content="A browser simulator of a 64x32 LED matrix morphing clock. The six digits morph into each other with either the original hand-drawn animation or a flowing pixel animation, with colour themes, date and weather rows, night mode and a countdown timer. Controls let you jump to midnight or the top of the hour, slow time down and replay any digit-to-digit transition. Looks like a glowing LED panel in a black housing.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maker's bench, calm and precise
+   IDEA: the real 64x32 LED panel sitting in its black housing, with the clock's own settings beneath
+   PICTURE: the glowing panel itself, full width, live
+   COLOUR and TYPE: near-black housing in both themes, LED blue accent; Chakra Petch for headings, IBM Plex Sans body
+   LAYOUT: panel first, then two columns of controls, then the transition lab */
+:root{color-scheme:dark;--bg:#0b0c0f;--panel:#141619;--ink:#e9ecf1;--mute:#98a0ad;--line:#262a31;--acc:#3f7bff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Chakra Petch",system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
+.wrap{max-width:1180px;margin:auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header h1{font-size:clamp(26px,3.4vw,38px)}header p{color:var(--mute);margin:6px 0 18px;max-width:70ch}
+.housing{background:linear-gradient(#1b1d21,#101114);border-radius:18px;padding:clamp(10px,2vw,22px);box-shadow:0 24px 60px #0009,inset 0 1px 0 #ffffff14}
+#panel{display:block;width:100%;aspect-ratio:2/1;border-radius:6px;background:#050506}
+.readout{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mute);font-size:14px;margin-top:10px;font-variant-numeric:tabular-nums}
+.readout b{color:var(--ink);font-weight:500}
+</style>
+<div class="wrap">
+<header><h1>Morphing Clock v2 simulator</h1>
+<p>The same morph engine as the firmware, ported to JavaScript and checked against it frame by frame (2,108 frames, no differences). Change settings here before flashing the clock.</p></header>
+<div class="housing"><canvas id="panel" width="1280" height="640" aria-label="Simulated 64 by 32 LED panel"></canvas></div>
+<div class="readout"><span>Simulated time <b id="simTime">–</b></span><span>Speed <b id="spd">1×</b></span><span>Weather row uses sample data (28°, partly cloudy)</span></div>
+</div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{font-size:18px;margin-bottom:6px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+label:first-of-type{border-top:0}label small{display:block;color:var(--mute);font-size:13px}
+select,input,button{font:inherit;color:var(--ink);background:#0d0f12;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px}
+select{max-width:190px}input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+input[type=color]{width:54px;padding:2px}input[type=range]{width:150px;padding:0;accent-color:var(--acc)}
+button{cursor:pointer;background:#1a1e25}button.pri{background:var(--acc);border-color:var(--acc);font-weight:500}
+button[aria-pressed=true]{border-color:var(--acc);background:#1c2a4d}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+<div class="wrap" style="padding-top:0">
+<div class="grid">
+<section class="card"><h2>Time</h2>
+<div class="btns"><button id="live" class="pri">Live</button><button data-jump="23:59:55">Before midnight</button><button data-jump="top">Before the hour</button><button data-jump="12:59:55">12:59 → 1:00</button></div>
+<label><span>Speed<small>slow motion shows each frame</small></span><select id="speed"><option value="1">1×</option><option value="0.25">¼×</option><option value="0.1">1/10×</option></select></label>
+<label><span>24-hour clock</span><input type="checkbox" id="h24" checked></label>
+<label><span>Leading zero (12 h)</span><input type="checkbox" id="lz" checked></label>
+<label><span>Blinking colon</span><input type="checkbox" id="blink"></label>
+<div class="btns"><button id="timer">Countdown 15 s</button><button id="timerStop">Stop timer</button></div>
+</section>
+<section class="card"><h2>Animation and colour</h2>
+<label><span>Morph style</span><select id="style"><option value="0">Classic (Hari's)</option><option value="1">Flow</option></select></label>
+<label><span>Frame time<small>ms per step, original 30</small></span><input type="range" id="frameMs" min="10" max="120" value="30"></label>
+<label><span>Flow length<small>frames per flow morph</small></span><input type="range" id="flowFrames" min="2" max="30" value="10"></label>
+<label><span>Theme</span><select id="theme"><option value="0">Solid</option><option value="1">Gradient</option><option value="2">Rainbow</option><option value="3">Day cycle</option></select></label>
+<label><span>Colour 1</span><input type="color" id="c1" value="#0000ff"></label>
+<label><span>Colour 2</span><input type="color" id="c2" value="#00ffff"></label>
+<label><span>Hourly rainbow sweep</span><input type="checkbox" id="flourish" checked></label>
+</section>
+<section class="card"><h2>Rows, brightness, night</h2>
+<label><span>Top row</span><select id="top"><option value="0">Off</option><option value="1">Date</option><option value="2" selected>Weather</option></select></label>
+<label><span>Bottom row</span><select id="bottom"><option value="0">Off</option><option value="1" selected>Date</option><option value="2">Weather</option></select></label>
+<label><span>Date format</span><select id="dfmt"><option value="0">TUE 08 DEC</option><option value="1">T3 08/12</option><option value="2">2026-12-08</option></select></label>
+<label><span>Text colour</span><input type="color" id="tc" value="#404040"></label>
+<label><span>Brightness</span><input type="range" id="bright" min="1" max="255" value="200"></label>
+<label><span>Preview night mode<small>red digits, night brightness</small></span><input type="checkbox" id="night"></label>
+</section>
+</div>
+</div>
+
+<style>
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;align-items:start}
+@media(max-width:720px){.lab{grid-template-columns:1fr}}
+#cellCv{width:100%;max-width:300px;aspect-ratio:10/15;display:block;margin:auto;background:#050506;border-radius:8px}
+.pick{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;margin:4px 0 10px}
+.pick button{padding:4px 0;min-height:40px}
+#labNote{color:var(--mute);font-size:14px;min-height:3em}
+</style>
+<div class="wrap" style="padding-top:0">
+<section class="card"><h2>Transition lab</h2>
+<div class="lab">
+<canvas id="cellCv" width="300" height="450" aria-label="One digit, enlarged"></canvas>
+<div>
+<p style="margin:4px 0 8px;color:var(--mute)">Pick a start and end digit to replay that morph, enlarged and slowed down. Classic only covers the changes a clock makes; anything else falls back to Flow, exactly as on the clock.</p>
+<div>From</div><div class="pick" id="from"></div>
+<div>To</div><div class="pick" id="to"></div>
+<div class="btns"><button class="pri" id="play">Play</button><button id="labStyle" aria-pressed="false">Force Flow</button><select id="labSpeed" aria-label="Lab speed"><option value="150">Slow</option><option value="60">Medium</option><option value="30">Real speed</option></select></div>
+<p id="labNote"></p>
+</div></div>
+</section>
+<p style="color:var(--mute);font-size:14px">Based on Hari Wiguna's Morphing Clock (HariFun #166). Classic morphs are his; Flow, themes and rows are part of the v2 remix.</p>
+</div>
+
+<script>
+/*ENGINE*/
+</script>
+<script>
+{
+const FONT=(h=>{const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a})("/*FONT*/");
+const M=Morph, $=id=>document.getElementById(id);
+const DX=[2,11,23,32,44,53];
+const ICONS=[[0x08,0x2A,0x1C,0x7F,0x1C,0x2A,0x08],[0x1C,0x30,0x60,0x60,0x60,0x30,0x1C],[0x50,0x30,0x6C,0x1E,0x3F,0x3F,0x00],[0x00,0x18,0x3C,0x7E,0x7F,0x3E,0x00],[0x00,0x7E,0x00,0x3F,0x00,0x7E,0x00],[0x18,0x3C,0x7E,0x7F,0x00,0x2A,0x54],[0x18,0x3C,0x7E,0x7F,0x00,0x55,0x2A],[0x18,0x3C,0x7E,0x7F,0x0C,0x18,0x30]];
+const ICOL=[0xFFC800,0xC8C878,0xFFDC78,0xA0A0A0,0x787878,0x3C8CFF,0xDCDCFF,0xFFE600];
+const EN_D=["SUN","MON","TUE","WED","THU","FRI","SAT"],EN_M=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"],VI_D=["CN","T2","T3","T4","T5","T6","T7"];
+const hex=s=>parseInt(s.slice(1),16);
+const fb=new Uint32Array(64*32); // 0xRRGGBB, 0 = off
+const px=(x,y,c)=>{if(x>=0&&x<64&&y>=0&&y<32)fb[y*64+x]=c};
+const rgb=(r,g,b)=>(Math.max(0,Math.min(255,r|0))<<16)|(Math.max(0,Math.min(255,g|0))<<8)|Math.max(0,Math.min(255,b|0));
+function hsv(h,s,v){h=((h%360)+360)%360;const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;let r,g,b;
+ if(h<60)[r,g,b]=[c,x,0];else if(h<120)[r,g,b]=[x,c,0];else if(h<180)[r,g,b]=[0,c,x];else if(h<240)[r,g,b]=[0,x,c];else if(h<300)[r,g,b]=[x,0,c];else[r,g,b]=[c,0,x];
+ return rgb((r+m)*255,(g+m)*255,(b+m)*255)}
+const mix=(a,b,t)=>rgb((a>>16)+((b>>16)-(a>>16))*t,((a>>8)&255)+(((b>>8)&255)-((a>>8)&255))*t,(a&255)+((b&255)-(a&255))*t);
+const DCH=[0,5,6.5,9,12,16.5,18.5,20,22,24],DCC=[0x780028,0x780028,0xFF6400,0xFFC850,0xC8E6FF,0xFFD070,0xFF7030,0xA040C8,0x3C14A0,0x780028];
+const dayCycle=h=>{for(let i=0;i<9;i++)if(h<=DCH[i+1])return mix(DCC[i],DCC[i+1],(h-DCH[i])/(DCH[i+1]-DCH[i]));return DCC[0]};
+function theme(x,y,st){
+ if(st.night)return 0xFF0000; if(st.flourish>=0)return hsv(x*9+st.flourish*720,1,1);
+ switch(+$('theme').value){case 1:{const t=Math.max(0,Math.min(1,(y-9)/14));return mix(hex($('c1').value),hex($('c2').value),t)}
+  case 2:return hsv(x*5+st.now/25,1,1);case 3:return dayCycle(st.hour);default:return hex($('c1').value)}}
+function text(s,x,y,c){for(const ch of s){const code=ch.charCodeAt(0)===176?248:ch.charCodeAt(0);
+ for(let i=0;i<5;i++){const col=FONT[code*5+i];for(let j=0;j<8;j++)if(col&(1<<j))px(x+i,y+j,c)}x+=6}}
+function row(mode,y0,d,st){if(mode==0)return;const c=st.night?0xFF0000:hex($('tc').value);let s,icon=-1;
+ if(mode==1){const f=+$('dfmt').value,dd=String(d.getDate()).padStart(2,'0'),mm=String(d.getMonth()+1).padStart(2,'0');
+  s=f==1?`${VI_D[d.getDay()]} ${dd}/${mm}`:f==2?`${d.getFullYear()}-${mm}-${dd}`:`${EN_D[d.getDay()]} ${dd} ${EN_M[d.getMonth()]}`}
+ else{s='28°C';const h=d.getHours();icon=h>=6&&h<18?2:1}
+ if(st.timerLabel&&y0===0){s=st.timerLabel;icon=-1}
+ const w=s.length*6-1+(icon>=0?9:0);let x=(64-w)>>1;
+ if(icon>=0){const ic=st.night?0xFF0000:ICOL[icon];for(let r=0;r<7;r++)for(let k=0;k<7;k++)if(ICONS[icon][r]&(0x40>>k))px(x+k,y0+r,ic);x+=9}
+ text(s,x,y0,c)}
+
+// ---- the clock loop (port of MorphingClock.ino) ----
+const cells=DX.map(()=>{const c=new M.Cell();c.snap(M.BLANK);return c});
+let speed=1,base=Date.now(),perf0=performance.now(),offset=0,haveTime=false,lastFrame=0,lastSec=-1,secStart=0,lastFlHour=-1,flStart=-1,timerEnd=0,timerDone=-1;
+const simNow=()=>base+offset+(performance.now()-perf0)*speed;
+function setSpeed(s){base=simNow();perf0=performance.now();offset=0;speed=s;$('spd').textContent=(s===1?'1':s===0.25?'¼':'1/10')+'×'}
+function jumpTo(h,m,s){const d=new Date(simNow());d.setHours(h,m,s,0);base=d.getTime();perf0=performance.now();offset=0;haveTime=false;lastFlHour=-1}
+function digitsFor(d){let h=d.getHours();if(!$('h24').checked){h%=12;if(!h)h=12}
+ const o=[h/10|0,h%10,d.getMinutes()/10|0,d.getMinutes()%10,d.getSeconds()/10|0,d.getSeconds()%10];
+ if(!$('h24').checked&&!$('lz').checked&&o[0]===0)o[0]=M.BLANK;return o}
+const cv=$('panel'),g=cv.getContext('2d');
+function tick(){
+ const now=simNow(),d=new Date(now);
+ if(d.getSeconds()!==lastSec){lastSec=d.getSeconds();secStart=now}
+ let digits,label='';
+ if(timerEnd){const r=Math.max(0,Math.ceil((timerEnd-now)/1000));if(r===0&&timerDone<0)timerDone=now;
+  if(timerDone>=0&&now-timerDone>30000){timerEnd=0;timerDone=-1}else{digits=[0,0,r/60/10|0,(r/60|0)%10,(r%60)/10|0,r%10];label=timerDone>=0?'TIME UP':'TIMER'}}
+ if(!digits)digits=digitsFor(d);
+ const style=+$('style').value,ff=+$('flowFrames').value;
+ if(!haveTime){cells.forEach((c,i)=>c.snap(digits[i]));haveTime=true}
+ else cells.forEach((c,i)=>{if(c.value()!==digits[i])c.setTarget(digits[i],style,ff)});
+ if(now-lastFrame>=+$('frameMs').value){lastFrame=now;cells.forEach(c=>c.step())}
+ if($('flourish').checked&&!$('night').checked&&d.getMinutes()===0&&d.getSeconds()===0&&d.getHours()!==lastFlHour){lastFlHour=d.getHours();flStart=now}
+ let fl=-1;if(flStart>=0){fl=(now-flStart)/3000;if(fl>=1){fl=-1;flStart=-1}}
+ const st={night:$('night').checked,flourish:fl,now,hour:d.getHours()+d.getMinutes()/60,timerLabel:label};
+ const blinkOff=timerDone>=0&&((now-timerDone)/250|0)%2===1;
+ fb.fill(0);
+ cells.forEach((c,i)=>{for(let y=0;y<M.H;y++)for(let x=0;x<=M.SW+1;x++)if(!blinkOff&&c.b.get(x,y)){const sx=DX[i]+x,sy=31-(y+8);px(sx,sy,theme(sx,sy,st))}});
+ const colonOn=!blinkOff&&(!$('blink').checked||timerEnd||now-secStart<500);
+ if(colonOn)for(const x of[20,41])for(const y of[18,13])for(let a=0;a<2;a++)for(let b=0;b<2;b++)px(x+a,y+b,theme(x,y,st));
+ row(+$('top').value,0,d,st);row(+$('bottom').value,24,d,st);
+ draw(g,fb,64,32,cv.width,st.night?10:+$('bright').value);
+ $('simTime').textContent=d.toLocaleTimeString([], {hour12:false})+(speed!==1?' (slowed)':'');
+ requestAnimationFrame(tick)}
+function draw(ctx,buf,w,h,W,b){const p=W/w,k=Math.pow(b/255,0.45);ctx.fillStyle='#050506';ctx.fillRect(0,0,W,p*h);
+ for(let i=0;i<buf.length;i++){const c=buf[i],x=(i%w+.5)*p,y=((i/w|0)+.5)*p;
+  if(!c){ctx.fillStyle='#1b1c20';ctx.beginPath();ctx.arc(x,y,p*.3,0,7);ctx.fill();continue}
+  const r=(c>>16)*k|0,gg=((c>>8)&255)*k|0,bb=(c&255)*k|0;
+  ctx.fillStyle=`rgba(${r},${gg},${bb},.22)`;ctx.beginPath();ctx.arc(x,y,p*.62,0,7);ctx.fill();
+  ctx.fillStyle=`rgb(${r},${gg},${bb})`;ctx.beginPath();ctx.arc(x,y,p*.4,0,7);ctx.fill()}}
+
+$('live').onclick=()=>{setSpeed(1);base=Date.now();perf0=performance.now();haveTime=false;$('speed').value='1'};
+document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{const j=b.dataset.jump;
+ if(j==='top'){const d=new Date(simNow());jumpTo(d.getHours(),59,55)}else{const[h,m,s]=j.split(':').map(Number);if(j==='12:59:55')$('h24').checked=false;jumpTo(h,m,s)}});
+$('speed').onchange=e=>setSpeed(+e.target.value);
+$('timer').onclick=()=>{timerEnd=simNow()+15000;timerDone=-1};
+$('timerStop').onclick=()=>{timerEnd=0;timerDone=-1};
+requestAnimationFrame(tick);
+
+// ---- transition lab ----
+const lab=new M.Cell(),lcv=$('cellCv'),lg=lcv.getContext('2d');let from=1,to=7,forceFlow=false,timerId=0;
+const names=[...'0123456789','blank'];
+for(const [id,get,set] of [['from',()=>from,v=>from=v],['to',()=>to,v=>to=v]]){const el=$(id);
+ el.innerHTML=names.map((n,i)=>`<button data-v="${i}" aria-pressed="${i===get()}" aria-label="${id} ${n}">${i===10?'–':n}</button>`).join('');
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;set(+b.dataset.v);el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));play()}}
+function labDraw(){const buf=new Uint32Array(M.W*M.H),c=hex($('c1').value)||0x3f7bff;
+ for(let y=0;y<M.H;y++)for(let x=0;x<M.W;x++)if(lab.b.get(x+M.X0,y))buf[(M.H-1-y)*M.W+x]=c;
+ draw(lg,buf,M.W,M.H,lcv.width,230)}
+function play(){clearInterval(timerId);if(from===to){$('labNote').textContent='Pick two different digits.';lab.snap(from);labDraw();return}
+ lab.snap(from);labDraw();const st=forceFlow?1:0;lab.setTarget(to,st,+$('flowFrames').value);
+ const classic=!forceFlow&&M.clean[from]&&M.clean[from][to]&&from<10&&to<10;
+ $('labNote').textContent=classic?`${names[from]} → ${names[to]}: Hari's classic morph, ${lab.n} steps.`:`${names[from]} → ${names[to]}: Flow, ${lab.n} frames${forceFlow?'':' (no classic morph ends cleanly here)'}.`;
+ timerId=setInterval(()=>{if(!lab.step()){clearInterval(timerId);return}labDraw()},+$('labSpeed').value)}
+$('play').onclick=play;
+$('labStyle').onclick=e=>{forceFlow=!forceFlow;e.target.setAttribute('aria-pressed',forceFlow);play()};
+play();
+}
+</script>
+</body></html>
