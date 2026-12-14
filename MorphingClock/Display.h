@@ -1,40 +1,34 @@
-// Panel driver + renderer: digits (with colour themes), colons, the text rows above and
-// below the digits, and full-screen messages used during WiFi setup.
+// Panel driver + renderer: digits (with colour themes), colons, the rows above and below the
+// digits, and full-screen messages used during WiFi setup.
 //
 // Panel layout (64x32):
-//   rows  0-7   top row     (weather, date or off)
+//   rows  0-7   top row     temperature, animated weather, humidity (or "TIMER" / "TIME UP")
 //   rows  9-23  six digits  HH:MM:SS, Hari's original positions
-//   rows 24-31  bottom row  (date, weather or off)
+//   rows 24-31  bottom row  Vietnamese weekday and date (or "SYNC TIME")
 #pragma once
 #include <stdint.h>
 #include "MorphEngine.h"
 
 #define NUM_DIGITS 6
 
-enum RowKind : uint8_t { RK_NONE = 0, RK_TEXT, RK_WEATHER };
-
-struct RowInfo {
-  RowKind kind;
-  char text[16];
-  int8_t icon;          // weather icon id (see Display.cpp), -1 = none
+// Zero these before filling them in: the renderer compares them as memory to skip redraws.
+// A text replaces the normal content of its row. The look comes from lmirel's MorphingClockRemix.
+struct TopRow {
+  char text[11];
+  bool weather;         // the fields below are valid
+  bool isDay, fahrenheit;
+  int16_t temp, humidity, code;
 };
-
-// lmirel's MorphingClockRemix rows (tiny 3x5 font):
-//   top    y=1: temperature (coloured by value), 10x5 weather icon, humidity %
-//   bottom y=26: Vietnamese weekday (THU 2..THU 7, CN) and date DD.MM.YYYY
-// (lmirel's pressure and min/max are left out; their fields are still filled but not drawn)
-struct RemixInfo {
-  bool show;            // draw the Remix rows instead of top/bottom
+struct BottomRow {
+  char text[11];
   int16_t day, month, year, wday;   // wday: 0 = Sunday
-  bool wValid, haveDaily, isDay, fahrenheit;
-  int16_t temp, humidity, pressure, tMin, tMax, code;
 };
 
 struct FrameInfo {
-  RemixInfo remix;
   morph::Cell* cells;   // NUM_DIGITS cells, left to right (H H : M M : S S)
   bool colonOn;
-  RowInfo top, bottom;
+  TopRow top;
+  BottomRow bottom;
   float hourOfDay;      // local time 0..24, for the day-cycle theme
   bool night;           // night mode active
   float flourish;       // 0..1 while the hourly rainbow sweep runs, else < 0

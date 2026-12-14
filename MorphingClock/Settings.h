@@ -4,9 +4,6 @@
 #include <ArduinoJson.h>
 
 enum Theme : uint8_t { THEME_SOLID = 0, THEME_GRADIENT, THEME_RAINBOW, THEME_DAYCYCLE, THEME_COUNT };
-enum RowMode : uint8_t { ROW_OFF = 0, ROW_DATE, ROW_WEATHER, ROW_COUNT };
-enum Layout : uint8_t { LAYOUT_CLASSIC = 0, LAYOUT_REMIX, LAYOUT_COUNT };   // v2 rows / lmirel's Remix rows
-enum DateFmt : uint8_t { DATE_EN = 0, DATE_VI, DATE_ISO, DATE_COUNT };   // "TUE 08 DEC" / "T3 08/12" / "2026-12-08"
 
 struct Settings {
   // clock
@@ -20,10 +17,7 @@ struct Settings {
   uint8_t flowFrames;       // frames per flow morph
   uint8_t theme;
   uint32_t color1, color2;  // 0xRRGGBB
-  uint32_t textColor;       // Classic layout rows
-  uint32_t topColor, dayColor, dateColor;   // Remix layout: temperature + humidity, weekday, date
-  uint8_t layout;           // Layout: Remix = temp/icon/humidity/pressure on top, min/date/max below
-  uint8_t topRow, bottomRow, dateFmt;
+  uint32_t topColor, dayColor, dateColor;   // temperature + humidity, weekday, date
   bool hourlyFlourish;      // rainbow sweep at the top of each hour
   // brightness
   bool autoBright;

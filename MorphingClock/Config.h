@@ -1,7 +1,7 @@
 // Build-time configuration. Everything else is set from the web page (http://morphclock.local).
 #pragma once
 
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.1.0"
 
 // ---- LED panel (64x32 HUB75, 1/16 scan) on NodeMCU / Wemos D1 mini ----
 // Same wiring as Hari Wiguna's original. R1 -> D7 (GPIO13), CLK -> D5 (GPIO14) via hardware SPI.

@@ -1,4 +1,4 @@
-// Animated 14x8 weather scenes for the Remix top row.
+// Animated 14x8 weather scenes for the top row.
 #pragma once
 #include <stdint.h>
 

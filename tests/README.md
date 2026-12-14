@@ -6,3 +6,5 @@
   (build with the original Digit.cpp from the `main` branch).
 - `simulator/`: the browser simulator (template + JS engine) and `parity.js`, which compares the JS
   engine with frames dumped from the C++ engine.
+
+**Out of date:** the `host` tests were written for the first v2. Since then the panel refresh timing, the rows and the weather download have changed, so the stubs and driver.cpp need updating before they will build again.

@@ -3,6 +3,13 @@
 Built on the `wifi-fallback` branch. Same ESP8266 board, same panel, same wiring; one optional
 light sensor added.
 
+## 2.1.0
+
+- Weather loads in the background (`BgGet.h/.cpp`), so a slow server no longer freezes the clock.
+- Built for 160 MHz.
+- Removed the Classic rows and their settings (`layout`, `topRow`, `bottomRow`, `dateFmt`, `textColor`), and the unused pressure and daily min/max data.
+- The top and bottom rows are drawn separately.
+
 ## What's new
 - **New morph engine.** All six digits morph at the same time and `loop()` never blocks (the
   original morphed one digit after another; at midnight the last digit landed ~1.3 s late).

@@ -47,7 +47,7 @@ static void connectWiFi() {
   bool portalFirst = drd.detectDoubleReset() || !haveSaved;
   if (portalFirst) Serial.println(haveSaved ? "Double reset: opening setup portal" : "No saved WiFi");
 
-  // No LED_BUILTIN here: it is GPIO2, which drives the panel's C line.
+  // No LED_BUILTIN here: it is GPIO2 (D4), which had a panel wire on it in an earlier wiring.
   bool ok = portalFirst ? false : connectSaved(ssid);
   while (!ok) {
     if (!portalFirst) { showMessage("No WiFi:", ssid, "Setup..."); delay(3000); }

@@ -39,15 +39,11 @@ static void handlePostSettings() {
   strlcpy(oldTz, settings.tz, sizeof(oldTz));
   float oldLat = settings.lat, oldLon = settings.lon;
   bool oldF = settings.fahrenheit;
-  uint8_t oldTop = settings.topRow, oldBottom = settings.bottomRow, oldLayout = settings.layout;
 
   if (settingsFromJson(settings, in.as<JsonVariantConst>())) {
     if (!settingsSave()) { server.send(500, "text/plain", "Could not save settings"); return; }
-    bool weatherNowShown = (settings.topRow == ROW_WEATHER || settings.bottomRow == ROW_WEATHER) &&
-                           oldTop != ROW_WEATHER && oldBottom != ROW_WEATHER;
-    weatherNowShown |= settings.layout == LAYOUT_REMIX && oldLayout != LAYOUT_REMIX;
     settingsChanged(strcmp(oldTz, settings.tz) != 0,
-                    oldLat != settings.lat || oldLon != settings.lon || oldF != settings.fahrenheit || weatherNowShown);
+                    oldLat != settings.lat || oldLon != settings.lon || oldF != settings.fahrenheit);
   }
   handleGetSettings();
 }

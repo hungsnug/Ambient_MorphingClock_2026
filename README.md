@@ -44,7 +44,7 @@ The DC jack in the parts list is rated for only 0.5 A, less than the panel can d
 
 ## Build
 
-Board package: `esp8266` 3.1.2. Board: NodeMCU 1.0 (ESP-12E), 4 MB flash with 1 MB file system.
+Board package: `esp8266` 3.1.2. Board: NodeMCU 1.0 (ESP-12E), 4 MB flash with 1 MB file system, CPU at 160 MHz.
 
 Libraries (Arduino Library Manager):
 
@@ -58,7 +58,7 @@ Libraries (Arduino Library Manager):
 | DoubleResetDetector | 1.0.3 |
 
 ```
-arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2:xtal=80,eesz=4M1M MorphingClock
+arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2:xtal=160,eesz=4M1M MorphingClock
 ```
 
 ## First start

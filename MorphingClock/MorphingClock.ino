@@ -63,28 +63,6 @@ void settingsChanged(bool tzChanged, bool weatherChanged) {
   renderInvalidate();
 }
 
-// ---------- helpers ----------
-static void buildRow(uint8_t mode, const struct tm& t, RowInfo& r) {
-  r.kind = RK_NONE; r.text[0] = 0; r.icon = -1;
-  if (mode == ROW_DATE) {
-    r.kind = RK_TEXT;
-    formatDate(t, settings.dateFmt, r.text, sizeof(r.text));
-  } else if (mode == ROW_WEATHER) {
-    r.kind = RK_WEATHER;
-    if (weather.valid) {
-      formatTemp(weather.temp, settings.fahrenheit, r.text, sizeof(r.text));
-      r.icon = weatherIcon(weather.code, weather.isDay);
-    } else {
-      strlcpy(r.text, "--", sizeof(r.text));
-    }
-  }
-}
-
-static bool anyAnimating() {
-  for (auto& c : cells) if (c.animating()) return true;
-  return false;
-}
-
 // ---------- setup ----------
 void setup() {
   Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);   // RX (GPIO3) drives the panel's C line
@@ -183,22 +161,22 @@ void loop() {
 
   // Draw
   FrameInfo f;
-  memset(&f.remix, 0, sizeof(f.remix));   // zeroed so the renderer can memcmp it to skip redraws
-  f.remix.show = valid && settings.layout == LAYOUT_REMIX && !tRunning && !tFlashing;
-  if (f.remix.show) {
-    f.remix.day = t.tm_mday; f.remix.month = t.tm_mon + 1; f.remix.year = t.tm_year + 1900; f.remix.wday = t.tm_wday;
-    f.remix.fahrenheit = settings.fahrenheit;
-    f.remix.wValid = weather.valid;
-    if (weather.valid) {
-      f.remix.temp = (int16_t)lroundf(weather.temp);
-      f.remix.code = weather.code;
-      f.remix.isDay = weather.isDay;
-      f.remix.humidity = weather.humidity;
-      f.remix.pressure = weather.pressure;
-      f.remix.haveDaily = weather.haveDaily;
-      f.remix.tMin = (int16_t)lroundf(weather.tMin);
-      f.remix.tMax = (int16_t)lroundf(weather.tMax);
-    }
+  memset(&f.top, 0, sizeof(f.top));         // zeroed so the renderer can compare them to skip redraws
+  memset(&f.bottom, 0, sizeof(f.bottom));
+  if (tRunning || tFlashing) {
+    strlcpy(f.top.text, tFlashing ? "TIME UP" : "TIMER", sizeof(f.top.text));
+  } else if (valid && weather.valid) {
+    f.top.weather = true;
+    f.top.isDay = weather.isDay;
+    f.top.fahrenheit = settings.fahrenheit;
+    f.top.temp = (int16_t)lroundf(weather.temp);
+    f.top.humidity = weather.humidity;
+    f.top.code = weather.code;
+  }
+  if (valid) {
+    f.bottom.day = t.tm_mday; f.bottom.month = t.tm_mon + 1; f.bottom.year = t.tm_year + 1900; f.bottom.wday = t.tm_wday;
+  } else {
+    strlcpy(f.bottom.text, "SYNC TIME", sizeof(f.bottom.text));
   }
   f.cells = cells;
   f.colonOn = showDigits && (!settings.colonBlink || tRunning || now - secondStartMs < 500);
@@ -206,18 +184,8 @@ void loop() {
   f.night = night;
   f.flourish = flourish;
   f.blinkOff = tFlashing && ((now - tFinishedAt) / 250) % 2;
-  if (!valid) {
-    f.top.kind = RK_NONE; f.top.text[0] = 0; f.top.icon = -1;
-    f.bottom.kind = RK_TEXT; strlcpy(f.bottom.text, "SYNC TIME", sizeof(f.bottom.text)); f.bottom.icon = -1;
-  } else {
-    buildRow(settings.topRow, t, f.top);
-    buildRow(settings.bottomRow, t, f.bottom);
-    if (tRunning || tFlashing) { f.top.kind = RK_TEXT; strlcpy(f.top.text, tFlashing ? "TIME UP" : "TIMER", sizeof(f.top.text)); f.top.icon = -1; }
-  }
   renderFrame(f);
 
-  // Weather fetch blocks for up to a few hundred ms: only do it right after the seconds morph has finished.
-  uint32_t intoSecond = now - secondStartMs;
   PerfScope ps(PS_WEATHER);
-  weatherUpdate(now, valid && !anyAnimating() && intoSecond > 300 && intoSecond < 450);
+  weatherUpdate(now);
 }
