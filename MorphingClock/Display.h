@@ -22,6 +22,9 @@ struct TopRow {
 struct BottomRow {
   char text[11];
   int16_t day, month, year, wday;   // wday: 0 = Sunday
+  bool showLunar;                    // show the lunar date instead of the date (LUNAR_DATE builds)
+  bool lunarLeap;
+  int16_t lunarDay, lunarMonth;
 };
 
 struct FrameInfo {

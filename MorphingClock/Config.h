@@ -31,9 +31,21 @@
 #define PANEL_H 32
 #define PANEL_SCAN 16
 #define PANEL_SHOW_TIME 70        // µs per row, as in the original
-// This panel's colour channels are rotated: with the default order, red lit green, green lit
-// blue and blue lit red (seen 2026-12-11). GGBBRR undoes that. Use RRGGBB for a standard panel.
+// Which panel this build is for. Build each clock with its own number.
+//   1 = main clock: its panel's colour channels are rotated (red lit green, green lit blue,
+//       blue lit red, seen 2026-12-11); GGBBRR undoes that.
+//   2 = repaired panel (74HC chip replaced 2026-12-16): standard colour order. Some blue LEDs
+//       in the digit area are dead, so the digits never use blue. Everything else is normal.
+#define PANEL_PROFILE 1
+#if PANEL_PROFILE == 2
+#define PANEL_COLOR_ORDER RRGGBB
+#define DIGITS_NO_BLUE 1
+#define LUNAR_DATE 0
+#else
 #define PANEL_COLOR_ORDER GGBBRR
+#define DIGITS_NO_BLUE 0
+#define LUNAR_DATE 1      // the bottom row and "AM LICH" with the lunar date take turns every 5 s
+#endif
 
 // ---- Light sensor ----
 // LM393 4-pin module (thegioiic IC3032): VCC -> 3V3, GND -> GND, AO -> A0.

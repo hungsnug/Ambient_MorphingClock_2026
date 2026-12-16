@@ -6,7 +6,7 @@ A WiFi clock for an ESP8266 NodeMCU and a P4 64x32 HUB75 LED panel (1/16 scan). 
 
 - Time from the internet, with time zones and daylight saving
 - Top row: temperature, animated weather and humidity (Open-Meteo, no key needed)
-- Bottom row: Vietnamese weekday (THU 2 to THU 7, CN) and the date
+- Bottom row: Vietnamese weekday (THU 2 to THU 7, CN) and the date, taking turns with the lunar date (ÂM LỊCH)
 - Settings page at `http://morphclock.local`: colours, brightness, night mode, countdown timer, weather location
 - Automatic brightness from a light sensor on A0
 - Firmware updates over WiFi
@@ -27,7 +27,7 @@ The table shows the signals the NodeMCU drives. The panel's other colour inputs 
 - `PANEL_WIRING` in `MorphingClock/Config.h` selects the pins. `1` is the table above. `2` is C on RX and OE on D8, for boards that don't start with a panel wire on D3. The wrong choice leaves the panel dark.
 - The panel needs its own 5 V supply. Connect its GND to the NodeMCU's GND. Never give it 12 V.
 - Light sensor (LM393 module): VCC to **3V3**, GND to GND, AO to A0.
-- If the colours are swapped, change `PANEL_COLOR_ORDER`. This project's panel needs `GGBBRR`; a standard one needs `RRGGBB`.
+- `PANEL_PROFILE` in `MorphingClock/Config.h` picks the panel. `1` is this project's panel (colour order `GGBBRR`, with the lunar date). `2` is a standard `RRGGBB` panel whose digits never use blue. If the colours are swapped, change `PANEL_COLOR_ORDER` in your profile.
 
 ## Box and parts list
 

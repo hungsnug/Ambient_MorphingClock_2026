@@ -99,9 +99,11 @@ const STR=['tz','hostname','color1','color2','topColor','dayColor','dateColor'];
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const mins=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 const COL=[['Red','#ff0000'],['Orange','#ff6000'],['Yellow','#ffc000'],['Green','#00ff00'],['Cyan','#00ffff'],['Blue','#0000ff'],['Purple','#8000ff'],['Pink','#ff0080'],['Warm white','#ffb060'],['White','#ffffff']];
+const XTRA=[['Amber','#ff8c00'],['Golden white','#ffb400'],['Lime','#80ff00']];
 const SW=document.querySelectorAll('.sw');
-SW.forEach(d=>COL.forEach(([n,c])=>{const b=document.createElement('button');b.type='button';b.title=n;b.setAttribute('aria-label',n);b.dataset.c=c;b.style.background=c;
+SW.forEach(d=>COL.concat(XTRA).forEach(([n,c])=>{const b=document.createElement('button');b.type='button';b.title=n;b.setAttribute('aria-label',n);b.dataset.c=c;b.style.background=c;if(XTRA.some(z=>z[1]===c))b.style.display='none';
 b.onclick=()=>{$(d.dataset.for).value=c;if(d.dataset.for==='color1'&&$('theme').value>1)$('theme').value=0;showCol();msg('Press Save to keep it')};d.append(b)}));
+function noBlue(on){if(on)SW.forEach(d=>{if(d.dataset.for==='color1'||d.dataset.for==='color2')d.querySelectorAll('button').forEach(b=>b.style.display=b.dataset.c.endsWith('00')?'':'none')})}
 function showCol(){const th=$('theme').value;$('c2Row').style.display=th==='1'?'':'none';
 SW.forEach(d=>{const off=d.dataset.for==='color1'&&th>1;d.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',!off&&b.dataset.c===$(d.dataset.for).value.toLowerCase()))})}
 $('theme').onchange=showCol;
@@ -110,7 +112,7 @@ function msg(t){$('msg').textContent=t}
 function showTz(){const i=Z.findIndex(z=>z[1]===S.tz);sel.value=i<0?Z.length-1:i;$('tzRow').style.display=i<0?'':'none'}
 function fill(s){S=s;BOOL.forEach(k=>$(k).checked=!!s[k]);NUM.concat(STR).forEach(k=>$(k).value=s[k]);
 $('nightStart').value=hm(s.nightStart);$('nightEnd').value=hm(s.nightEnd);$('rd').textContent=s.rawDark;$('rb').textContent=s.rawBright;
-$('hn').textContent=s.hostname;$('otaPass').value='';$('pwHint').textContent=s.otaPassSet?'A password is set. Leave empty to keep it.':'No password set: anyone on your WiFi can update the firmware.';showTz();showCol()}
+$('hn').textContent=s.hostname;$('otaPass').value='';$('pwHint').textContent=s.otaPassSet?'A password is set. Leave empty to keep it.':'No password set: anyone on your WiFi can update the firmware.';showTz();noBlue(s.digitsNoBlue);showCol()}
 sel.onchange=()=>{const z=Z[sel.value];if(z[1]){$('tz').value=z[1];$('tzRow').style.display='none'}else $('tzRow').style.display=''};
 async function api(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(await r.text());return r.json()}
 async function post(u){try{await api(u,{method:'POST'});msg('Done')}catch(e){msg(e.message)}}

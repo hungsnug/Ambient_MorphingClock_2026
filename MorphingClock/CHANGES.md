@@ -3,6 +3,11 @@
 Built on the `wifi-fallback` branch. Same ESP8266 board, same panel, same wiring; one optional
 light sensor added.
 
+## Panel profiles and lunar date (after 2.1.0; the firmware still reports 2.1.0)
+
+- `PANEL_PROFILE` in `Config.h` picks the panel. `1`: this project's panel (`GGBBRR`) with the lunar date. `2`: a standard `RRGGBB` panel with dead blue LEDs in the digit area, so the digits never use blue (the rows keep every colour).
+- Lunar date (âm lịch, `Lunar.h/.cpp`, Ho Ngoc Duc's algorithm at UTC+7): every 5 s the bottom row switches between the weekday and date and `ÂM LỊCH 8/11`. An `N` after the month marks a leap month. `/api/lunar?d=&m=&y=` returns the lunar date for any day.
+
 ## 2.1.0
 
 - Weather loads in the background (`BgGet.h/.cpp`), so a slow server no longer freezes the clock.

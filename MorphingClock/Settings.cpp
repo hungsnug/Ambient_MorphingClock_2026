@@ -26,6 +26,10 @@ void settingsDefaults(Settings& s) {
   s.theme = THEME_SOLID;
   s.color1 = 0x0000FF;      // Hari's blue
   s.color2 = 0x00FFFF;
+#if DIGITS_NO_BLUE
+  s.color1 = 0xFFB400;      // golden white
+  s.color2 = 0xFF0000;
+#endif
   s.topColor = 0xFF0000;
   s.dayColor = 0xFFFFFF;
   s.dateColor = 0x00FF00;
@@ -101,6 +105,7 @@ void settingsToJson(const Settings& s, JsonDocument& d) {
   d["fahrenheit"] = s.fahrenheit;
   d["hostname"] = s.hostname;
   d["otaPassSet"] = s.otaPass[0] != '\0';   // the password itself is never sent out
+  d["digitsNoBlue"] = DIGITS_NO_BLUE != 0;   // tells the web page to offer only blue-free digit colours
 }
 
 // Helpers: only apply a key if it is present and valid.
@@ -185,6 +190,10 @@ bool settingsFromJson(Settings& s, JsonVariantConst d) {
   if (d["hostname"].is<const char*>() && validHostname(d["hostname"].as<const char*>()))
     ch |= setStr(d["hostname"], s.hostname, sizeof(s.hostname), false);
   ch |= setStr(d["otaPass"], s.otaPass, sizeof(s.otaPass), true);
+#if DIGITS_NO_BLUE
+  s.color1 &= 0xFFFF00; s.color2 &= 0xFFFF00;
+  if (!s.color1) s.color1 = 0xFFB400;
+#endif
   if (s.minBright > s.maxBright) { uint8_t t = s.minBright; s.minBright = s.maxBright; s.maxBright = t; }
   return ch;
 }

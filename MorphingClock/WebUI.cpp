@@ -95,6 +95,16 @@ static void handlePerf() {
   perfReset();
 }
 
+#if LUNAR_DATE
+#include "Lunar.h"
+static void handleLunar() {
+  LunarDate l = solarToLunar(server.arg("d").toInt(), server.arg("m").toInt(), server.arg("y").toInt());
+  JsonDocument doc;
+  doc["day"] = l.day; doc["month"] = l.month; doc["year"] = l.year; doc["leap"] = l.leap;
+  sendJson(doc);
+}
+#endif
+
 static void handleCalibrate() {
   String p = server.arg("point");
   uint16_t v = (uint16_t)lightRaw();
@@ -122,6 +132,9 @@ void webBegin() {
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/perf", HTTP_GET, handlePerf);
   server.on("/api/calibrate", HTTP_POST, handleCalibrate);
+#if LUNAR_DATE
+  server.on("/api/lunar", HTTP_GET, handleLunar);
+#endif
   server.on("/api/timer", HTTP_POST, handleTimer);
   server.on("/api/restart", HTTP_POST, []() {
     server.send(200, "text/plain", "Restarting");

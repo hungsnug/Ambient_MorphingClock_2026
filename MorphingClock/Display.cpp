@@ -92,7 +92,7 @@ static uint32_t dayCycle(float hour) {
   return DC_C[0];
 }
 
-uint32_t themeColor(int x, int y, const FrameInfo& f, uint32_t now) {
+static uint32_t themeColorAll(int x, int y, const FrameInfo& f, uint32_t now) {
   if (f.night && settings.nightRed) return 0xFF0000;
   if (f.flourish >= 0) return hsv(x * 9.0f + f.flourish * 720.0f, 1, 1);
   switch (settings.theme) {
@@ -104,6 +104,13 @@ uint32_t themeColor(int x, int y, const FrameInfo& f, uint32_t now) {
     case THEME_DAYCYCLE: return dayCycle(f.hourOfDay);
     default: return settings.color1;
   }
+}
+
+// Digits and colons. On a panel with dead blue LEDs in the digit area, blue is never used there
+// (themes still work, without their blue part). The rows above and below are not affected.
+uint32_t themeColor(int x, int y, const FrameInfo& f, uint32_t now) {
+  uint32_t c = themeColorAll(x, y, f, now);
+  return DIGITS_NO_BLUE ? c & 0xFFFF00 : c;
 }
 
 // ---------- top and bottom rows ----------
@@ -145,22 +152,31 @@ static void tinyText(const char* s, int x0, int y0, uint16_t c) {
 static int tinyProp(const char* s, int x0, int y0, uint16_t c, bool draw) {
   int x = x0;
   for (; *s; s++) {
-    int i = *s - ' ';
+    const bool hat = *s == '\x01';   // A with a circumflex, for the lunar label
+    const bool dotBelow = *s == '\x02';   // I with a dot below
+    const char ch = hat ? 'A' : dotBelow ? 'I' : *s;
+    int i = ch - ' ';
     if (i <= 0 || i >= (int)(sizeof(TINY) / sizeof(TINY[0]))) { x += 2; continue; }   // space
     uint8_t any = 0;
     for (int r = 0; r < 5; r++) any |= TINY[i][r];
     if (!any) continue;
     int hi = 3; while (!(any & (1 << hi))) hi--;
     int lo = 0; while (!(any & (1 << lo))) lo++;
-    if (*s == '.') x++;   // a dot gets 2 dark columns on each side, to set day, month and year apart
+    if (ch == '.') x++;   // a dot gets 2 dark columns on each side, to set day, month and year apart
     if (draw) {
       keepRefreshing();
       for (int r = 0; r < 5; r++)
         for (int b = hi; b >= lo; b--)
           if (TINY[i][r] & (1 << b)) display.drawPixel(x + hi - b, y0 + r, c);
+      if (hat) {   // circumflex: middle pixel two rows up, outer columns one row up
+        display.drawPixel(x + (hi - lo) / 2, y0 - 2, c);
+        display.drawPixel(x, y0 - 1, c);
+        display.drawPixel(x + hi - lo, y0 - 1, c);
+      }
+      if (dotBelow) display.drawPixel(x + (hi - lo) / 2, y0 + 5, c);   // the row under the letters
     }
     x += hi - lo + 2;
-    if (*s == '.') x++;
+    if (ch == '.') x++;
   }
   return x - x0 - 1;
 }
@@ -240,7 +256,12 @@ static void drawBottomRow(const BottomRow& m, bool nightRed) {
   char day[12], date[24];
   if (m.wday == 0) strcpy(day, "CN");
   else snprintf(day, sizeof(day), "THU %d", (m.wday % 7) + 1);
-  snprintf(date, sizeof(date), "%02d.%02d.%04d", m.day, m.month, m.year);
+  if (m.showLunar) {   // "AM LICH 8/11" with its accents (characters 1 and 2); N marks a leap month
+    strcpy(day, "\x01M L\x02" "CH");
+    snprintf(date, sizeof(date), "%d/%d%s", m.lunarDay, m.lunarMonth, m.lunarLeap ? "N" : "");
+  } else {
+    snprintf(date, sizeof(date), "%02d.%02d.%04d", m.day, m.month, m.year);
+  }
   const int DAY_GAP = 5;
   int dw = tinyProp(day, 0, 0, 0, false), tw = tinyProp(date, 0, 0, 0, false);
   int x = (PANEL_W - (dw + DAY_GAP + tw)) / 2;

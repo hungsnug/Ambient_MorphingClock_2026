@@ -29,6 +29,7 @@
 #include "WebUI.h"
 #include "App.h"
 #include "Perf.h"
+#include "Lunar.h"
 
 static morph::Cell cells[NUM_DIGITS];
 static bool haveTime = false;
@@ -175,6 +176,14 @@ void loop() {
   }
   if (valid) {
     f.bottom.day = t.tm_mday; f.bottom.month = t.tm_mon + 1; f.bottom.year = t.tm_year + 1900; f.bottom.wday = t.tm_wday;
+#if LUNAR_DATE
+    static int lunarFor = -1;   // the day the cached lunar date belongs to
+    static LunarDate lunar;
+    int today = t.tm_year * 400 + t.tm_yday;
+    if (today != lunarFor) { lunarFor = today; lunar = solarToLunar(t.tm_mday, t.tm_mon + 1, t.tm_year + 1900); }
+    f.bottom.lunarDay = lunar.day; f.bottom.lunarMonth = lunar.month; f.bottom.lunarLeap = lunar.leap;
+    f.bottom.showLunar = (epoch / 5) % 2;
+#endif
   } else {
     strlcpy(f.bottom.text, "SYNC TIME", sizeof(f.bottom.text));
   }
