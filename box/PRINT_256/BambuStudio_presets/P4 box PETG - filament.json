@@ -1,0 +1,18 @@
+{
+    "close_fan_the_first_x_layers": ["3"],
+    "fan_max_speed": ["30"],
+    "fan_min_speed": ["10"],
+    "filament_settings_id": ["P4 box PETG @BBL A1"],
+    "from": "User",
+    "hot_plate_temp": ["75"],
+    "hot_plate_temp_initial_layer": ["80"],
+    "inherits": "Generic PETG @BBL A1",
+    "is_custom_defined": "0",
+    "name": "P4 box PETG @BBL A1",
+    "nozzle_temperature": ["250"],
+    "nozzle_temperature_initial_layer": ["255"],
+    "overhang_fan_speed": ["60"],
+    "textured_plate_temp": ["75"],
+    "textured_plate_temp_initial_layer": ["80"],
+    "version": "1.8.0.0"
+}

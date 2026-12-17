@@ -14,11 +14,12 @@ class BuildP4Box
     const int nx = 1, ny = 1;
     const double modW = 256, modH = 128;
     const double modTh = 15 + 0.3; // measured 15 (back edge of module plastic -> LED face) + print clearance
-    const double fit = 0.3;
+    const double fit = 0.6;        // PETG corners can warp: 0.6 per side, plus corner reliefs and a lead-in chamfer
+    const double cornerR = 6;      // rounded outer corners: sharp corners lift first
     // ---------- box ----------
     const double wall = 4, backTh = 2.4, elecDepth = 36, ledgeW = 4, ledgeTh = 3;
     // ---------- bezel ----------
-    const double bezelTh = 2, bezelLip = 0.6;
+    const double bezelTh = 3, bezelLip = 0.6;   // 3 mm: a 2 mm frame warped badly in PETG
     const double screwPilot = 1.8, screwClear = 2.4, screwDepth = 10, bezelSplitX = 30;
     // ---------- LOLIN NodeMCU V3: mounted component side DOWN, header pins toward the viewer ----------
     const double mcuL = 58, mcuW = 31, mcuPcb = 1.6;
@@ -37,11 +38,11 @@ class BuildP4Box
     const double lsPostH = 8;              // underside of the board above the back panel
     const double lsBoardW = 14, lsBoardL = 32, lsSideClr = 0.4, lsEndClr = 2;
     const double lsRest = 2, lsGuideT = 2, lsGuideUp = 2; // edge support, guide thickness, guide above PCB
-    const double lsTieW = 5, lsTieH = 3;   // zip-tie windows through both rails
+    const double lsTieD = 6;               // zip-tie windows through both rails: 45 degree diamond, no flat roof to sag
     const double lsPcb = 1.6, lsAxis = 2.5; // LDR axis above the PCB (legs can be bent to suit)
     const double ldrPocketD = 6, ldrPocketDepth = 2.8, ldrWindowD = 4.5;
     // ---------- strain relief: zip-tie anchors on the back panel (wire lies on top, tie passes through the tunnel) ----------
-    const double anLen = 10, anWid = 8, anH = 6.5, anTieW = 5, anTieH = 3, anFloor = 1;
+    const double anLen = 10, anWid = 8, anH = 9, anTieD = 6, anFloor = 1;   // tunnel is a 45 degree diamond: prints without sagging
     static double[][] anchorsY = { new[] { lsX, -2.0 } };                          // wires run along Y: light sensor
     static double[][] anchorsX = { new[] { 85.0, 8.0 }, new[] { 90.0, dcY } };     // wires run along X: NodeMCU bundle, DC jack
     const double bed = 256;                // printer bed, for the size check
@@ -128,6 +129,39 @@ class BuildP4Box
             if (doc.SketchManager.CreateLine(px[i], py[i], 0, px[j], py[j], 0) == null) throw new Exception("line failed");
         }
     }
+    // rectangle with rounded corners (3-point arcs, so the sketch orientation does not matter)
+    static void RoundRect(double hw, double hh, double z, double r)
+    {
+        double k = r * (1 - Math.Sqrt(0.5));
+        foreach (int sx in new[] { -1, 1 }) foreach (int sy in new[] { -1, 1 })
+        {
+            var a = S(sx * hw, sy * (hh - r), z); var b = S(sx * (hw - r), sy * hh, z); var m = S(sx * (hw - k), sy * (hh - k), z);
+            if (doc.SketchManager.Create3PointArc(a[0], a[1], 0, b[0], b[1], 0, m[0], m[1], 0) == null) throw new Exception("arc failed");
+        }
+        foreach (int s in new[] { -1, 1 })
+        {
+            Line(s * hw, -(hh - r), s * hw, hh - r, z);
+            Line(-(hw - r), s * hh, hw - r, s * hh, z);
+        }
+    }
+    // square turned 45 degrees (corner-to-corner size d) in a plane normal to X or Y: a tunnel with no flat roof
+    static void Diamond(double x, double y, double z, double d, char normal)
+    {
+        double h = d / 2;
+        double[][] p = normal == 'x'
+            ? new[] { new[] { x, y - h, z }, new[] { x, y, z + h }, new[] { x, y + h, z }, new[] { x, y, z - h } }
+            : new[] { new[] { x - h, y, z }, new[] { x, y, z + h }, new[] { x + h, y, z }, new[] { x, y, z - h } };
+        for (int i = 0; i < 4; i++)
+        {
+            var a = S(p[i][0], p[i][1], p[i][2]); var b = S(p[(i + 1) % 4][0], p[(i + 1) % 4][1], p[(i + 1) % 4][2]);
+            if (doc.SketchManager.CreateLine(a[0], a[1], 0, b[0], b[1], 0) == null) throw new Exception("diamond failed");
+        }
+    }
+    static void Line(double x1, double y1, double x2, double y2, double z)
+    {
+        var a = S(x1, y1, z); var b = S(x2, y2, z);
+        if (doc.SketchManager.CreateLine(a[0], a[1], 0, b[0], b[1], 0) == null) throw new Exception("line failed");
+    }
     static void Circle(double x, double y, double z, double d)
     {
         var a = S(x, y, z);
@@ -158,6 +192,22 @@ class BuildP4Box
         var f = doc.FeatureManager.FeatureExtrusion3(true, false, false, 6, 0, mm(depth), 0,
             false, false, false, false, 0, 0, false, false, false, false, true, true, true, 0, 0, false);
         if (f == null) throw new Exception("Boss failed: " + name);
+        f.Name = name; last = name; return f;
+    }
+    // mid-plane extrude/cut with an inward draft on both sides (used for 45 degree chamfers)
+    static Feature BossDraft(double depth, double ang, string name)
+    {
+        var f = doc.FeatureManager.FeatureExtrusion3(true, false, false, 6, 0, mm(depth), 0,
+            true, false, false, false, ang * Math.PI / 180, 0, false, false, false, false, true, true, true, 0, 0, false);
+        if (f == null) throw new Exception("Boss failed: " + name);
+        f.Name = name; last = name; return f;
+    }
+    static Feature CutDraft(double depth, double ang, string name)
+    {
+        var f = doc.FeatureManager.FeatureCut4(true, false, false, 6, 0, mm(depth), 0,
+            true, false, false, false, ang * Math.PI / 180, 0, false, false, false, false, false, true, true,
+            false, false, false, 0, 0, false, false);
+        if (f == null) throw new Exception("Cut failed: " + name);
         f.Name = name; last = name; return f;
     }
     static Feature Cut(double depth, string name)
@@ -225,11 +275,20 @@ class BuildP4Box
         double z;
         NewPart();
 
-        StartSketch(Plane('z', H / 2)); Rect(0, 0, H / 2, outW / 2, outH / 2, H / 2); EndSketch();
+        StartSketch(Plane('z', H / 2)); RoundRect(outW / 2, outH / 2, H / 2, cornerR); EndSketch();
         Boss(H, "Body");
 
         StartSketch(Plane('z', H)); Rect(0, 0, H, cavW / 2, cavH / 2, H); EndSketch();
         Cut(2 * modTh, "ModulePocket");
+
+        // corner reliefs: a slightly warped or bulging corner no longer stops the panel
+        StartSketch(Plane('z', H));
+        foreach (int sx in new[] { -1, 1 }) foreach (int sy in new[] { -1, 1 }) Circle(sx * cavW / 2, sy * cavH / 2, H, 3);
+        EndSketch(); Cut(2 * modTh, "PocketCornerReliefs");
+
+        // 1 mm lead-in chamfer at the pocket mouth (hidden under the bezel)
+        StartSketch(Plane('z', H)); Rect(0, 0, H, cavW / 2 + 1, cavH / 2 + 1, H); EndSketch();
+        CutDraft(2, 45, "PocketLeadIn");
 
         StartSketch(Plane('z', zLedge)); Rect(0, 0, zLedge, cavW / 2 - ledgeW, cavH / 2 - ledgeW, zLedge); EndSketch();
         Cut(2 * ledgeTh, "LedgeOpening");
@@ -238,10 +297,17 @@ class BuildP4Box
         StartSketch(Plane('z', zc)); Rect(0, 0, zc, cavW / 2, cavH / 2, zc); EndSketch();
         Cut(zLedge - ledgeTh - backTh, "ElectronicsCavity");
 
+        // 45 degree slope under the ledge so the shell prints without supports
+        double zu = zLedge - ledgeTh;
+        StartSketch(Plane('z', zu));
+        Rect(0, 0, zu, cavW / 2 + 2, cavH / 2 + 2, zu);   // outer edge stays inside the wall and its rounded corners
+        Rect(0, 0, zu, cavW / 2 - ledgeW, cavH / 2 - ledgeW, zu);
+        EndSketch(); BossDraft(2 * (ledgeTh - 0.1), 45, "LedgeSupportSlope");
+
         // open the right-hand ledge over the NodeMCU: straight screwdriver access, board drops straight in
         double nz = zLedge - ledgeTh / 2, nx0 = cavW / 2 - ledgeW - 1;
         StartSketch(Plane('z', nz)); Rect((nx0 + cavW / 2) / 2, mcuY, nz, cavW / 2, mcuY + mcuW / 2 + 1.5, nz); EndSketch();
-        Cut(ledgeTh + 2, "NodeMCU_LedgeNotch");
+        Cut(2 * (nz - (zLedge - 2 * ledgeTh - 1)), "NodeMCU_LedgeNotch");   // also clears the slope below
 
         z = backTh + mcuSH / 2;
         StartSketch(Plane('z', z));
@@ -310,9 +376,9 @@ class BuildP4Box
         StartSketch(Plane('z', z));
         foreach (int s in new[] { -1, 1 }) Rect(lsX + s * (sIn + gOut) / 2, (yBot + yStop) / 2, z, lsX + s * (sIn + gOut) / 2 + (gOut - sIn) / 2, yStop, z);
         EndSketch(); Boss(gH, "LightSensor_Stops");
-        double tieZ = backTh + 1 + lsTieH / 2;
+        double tieZ = backTh + 1 + lsTieD / 2;
         StartSketch(Plane('x', lsX));
-        foreach (double ty in new[] { yTop - 7.5, yTop - 25.5 }) Rect(lsX, ty, tieZ, lsX, ty + lsTieW / 2, tieZ + lsTieH / 2);
+        foreach (double ty in new[] { yTop - 7.5, yTop - 25.5 }) Diamond(lsX, ty, tieZ, lsTieD, 'x');
         EndSketch(); Cut(2 * gOut + 1, "LightSensor_TieWindows");
         double lsZ = backTh + lsPostH + lsPcb + lsAxis;
         StartSketch(Plane('y', cavH / 2)); Circle(lsX, cavH / 2, lsZ, ldrPocketD); EndSketch();
@@ -325,15 +391,15 @@ class BuildP4Box
         foreach (var a in anchorsY) Rect(a[0], a[1], z, a[0] + anWid / 2, a[1] + anLen / 2, z);
         foreach (var a in anchorsX) Rect(a[0], a[1], z, a[0] + anLen / 2, a[1] + anWid / 2, z);
         EndSketch(); Boss(anH, "WireAnchors");
-        double az = backTh + anFloor + anTieH / 2; int an = 0;
+        double az = backTh + anFloor + anTieD / 2; int an = 0;
         foreach (var a in anchorsY)
         {
-            StartSketch(Plane('x', a[0])); Rect(a[0], a[1], az, a[0], a[1] + anTieW / 2, az + anTieH / 2); EndSketch();
+            StartSketch(Plane('x', a[0])); Diamond(a[0], a[1], az, anTieD, 'x'); EndSketch();
             Cut(anWid + 1, "WireAnchor_Tunnel" + (++an));
         }
         foreach (var a in anchorsX)
         {
-            StartSketch(Plane('y', a[1])); Rect(a[0], a[1], az, a[0] + anTieW / 2, a[1], az + anTieH / 2); EndSketch();
+            StartSketch(Plane('y', a[1])); Diamond(a[0], a[1], az, anTieD, 'y'); EndSketch();
             Cut(anWid + 1, "WireAnchor_Tunnel" + (++an));
         }
 
@@ -363,7 +429,7 @@ class BuildP4Box
     {
         NewPart();
         double z = bezelTh / 2;
-        StartSketch(Plane('z', z)); Rect(0, 0, z, outW / 2, outH / 2, z); EndSketch();
+        StartSketch(Plane('z', z)); RoundRect(outW / 2, outH / 2, z, cornerR); EndSketch();
         Boss(bezelTh, "BezelPlate");
         StartSketch(Plane('z', z));
         Rect(0, 0, z, nx * modW / 2 - bezelLip, ny * modH / 2 - bezelLip, z);

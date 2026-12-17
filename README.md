@@ -32,13 +32,13 @@ The table shows the signals the NodeMCU drives. The panel's other colour inputs 
 ## Box and parts list
 
 - `box/BOM.csv`: every part, with quantities and shop links
-- `box/PRINT_256/`: the four STL files to print, one per plate, on a 256 mm printer
+- `box/PRINT_256/`: the four STL files to print, one per plate, on a 256 mm printer, with `PRINT_SETTINGS.md` (PETG settings that limit warping) and Bambu Studio presets
 - `box/SolidWorks/`: the box as SolidWorks, STEP and STL files
 - `box/BuildP4Box.cs`: the script that builds the parts in SolidWorks (run `build_solidworks.ps1`; its paths may need changing on your PC)
 
-The finished box is about 265 x 137 x 56 mm. `p4_shell` and `p4_bezel` are the unsplit versions.
+The finished box is about 265 x 137 x 57 mm. `p4_shell` and `p4_bezel` are the unsplit versions.
 
-The box hangs on two screws 120 mm apart. Air enters through slots in the bottom and leaves through slots in the top, so keep both sides clear. Inside are zip-tie anchors for the sensor, NodeMCU and power wires. The box has not been test-printed yet: print `2_p4_shell_right.stl` first and check that your parts fit.
+The box hangs on two screws 120 mm apart. Air enters through slots in the bottom and leaves through slots in the top, so keep both sides clear. Inside are zip-tie anchors for the sensor, NodeMCU and power wires. A first PETG print warped at the corners and its zip-tie tunnels sagged shut; this version has rounded corners, more clearance for the panel, a 3 mm bezel, no supports and diamond-shaped tie tunnels, but has not been printed yet. Print `2_p4_shell_right.stl` first and check that your parts fit.
 
 The DC jack in the parts list is rated for only 0.5 A, less than the panel can draw. Use a higher-rated one of the same size if you can.
 
